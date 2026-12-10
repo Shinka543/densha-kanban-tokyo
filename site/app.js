@@ -171,7 +171,7 @@
         (file.c[k] || []).forEach(function (r) {
           var dir = S[r[5]];
           if (!groups[dir]) { groups[dir] = { rows: [], dest: {} }; order.push(dir); }
-          var row = { m: r[0] + offset, type: S[r[1]], name: S[r[2]], dest: S[r[3]], en: S[r[4]], t: S[r[6]], pt: S[r[7]], next: tag };
+          var row = { m: r[0] + offset, type: S[r[1]], name: S[r[2]], dest: shortName(S[r[3]]), en: S[r[4]], t: S[r[6]], pt: S[r[7]], next: tag };
           groups[dir].rows.push(row);
           if (!tag) groups[dir].dest[row.dest] = (groups[dir].dest[row.dest] || 0) + 1;
           if (!tag) groups[dir].en = groups[dir].en || {};
@@ -225,6 +225,7 @@
       else {
         var top = ds.filter(function (k, i) { return i === 0 || g.dest[k] >= total * 0.15; }).slice(0, 3);
         if (top.length === 3 && top.join("").length > 9) top = top.slice(0, 2);
+        if (top.length === 2 && top.join("").length > 11) top = top.slice(0, 1);
         head = top.length === 1 ? top[0] + "ゆき" : top.join("・") + "方面";
         var ens = top.map(function (k) { return (g.en || {})[k]; });
         if (ens.every(Boolean)) en = "for " + (ens.length === 1 ? ens[0] : ens.slice(0, -1).join(", ") + " & " + ens[ens.length - 1]);
@@ -261,6 +262,11 @@
     if (fh !== lastFoot) { $("foot").innerHTML = fh; lastFoot = fh; }
   }
 
+  // 長い駅名は発車標と同じように短縮
+  function shortName(n) {
+    return String(n || "").replace(/羽田空港第[１1]・第[２2]ターミナル/g, "羽田空港").replace(/羽田空港第[２2]ターミナル/g, "羽田空港第２")
+      .replace(/[〈(（][^〉)）]*[〉)）]/g, "");
+  }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
   // ---------- init ----------
