@@ -105,16 +105,32 @@
     (list || []).forEach(function (x) { if (x && x.id && x.delay) m[x.id] = x.delay; });
     return m;
   }
+  function retry(url, n) {
+    return getJSON(url).catch(function (e) {
+      if (n <= 0) throw e;
+      return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return retry(url, n - 1); });
+    });
+  }
+  function fetchFallback() {
+    return getJSON(FALLBACK_URL + "?t=" + Math.floor(Date.now() / 60000));
+  }
+  // Mini Tokyo 3D はときどき 503 を返す（CORS ヘッダなし）ので、1回リトライしてから GitHub Actions 版に切り替える
   function fetchLive() {
     $("refresh").disabled = true;
-    return Promise.all([getJSON(TID_URL, { cache: "no-store" }), getJSON(INFO_URL, { cache: "no-store" })])
-      .then(function (r) { live = { delays: compactTid(r[0]), info: r[1] || [], at: Date.now(), src: "Mini Tokyo 3D（直接取得）", err: "" }; })
-      .catch(function () {
-        return getJSON(FALLBACK_URL + "?t=" + Math.floor(Date.now() / 60000)).then(function (s) {
-          live = { delays: s.delays || {}, info: s.info || [], at: Date.parse(s.fetchedAt) || 0, src: "GitHub Actions 經由（每 5 分鐘）", err: "" };
+    var infoP = retry(INFO_URL, 1).catch(function () { return null; });
+    return retry(TID_URL, 1)
+      .then(function (tid) {
+        return infoP.then(function (info) {
+          if (info) return { delays: compactTid(tid), info: info, at: Date.now(), src: "Mini Tokyo 3D（直接取得）", err: "" };
+          return fetchFallback().then(function (s) { return { delays: compactTid(tid), info: s.info || [], at: Date.now(), src: "Mini Tokyo 3D（直接取得）", err: "" }; },
+            function () { return { delays: compactTid(tid), info: [], at: Date.now(), src: "Mini Tokyo 3D（直接取得・運行情報なし）", err: "" }; });
+        });
+      }, function () {
+        return fetchFallback().then(function (s) {
+          return { delays: s.delays || {}, info: s.info || [], at: Date.parse(s.fetchedAt) || 0, src: "GitHub Actions 經由（每 5 分鐘）", err: "" };
         });
       })
-      .catch(function () { live.err = "即時資料暫時抓不到"; })
+      .then(function (v) { live = v; }, function () { live.err = "即時資料暫時抓不到"; })
       .then(function () { $("refresh").disabled = false; render(true); });
   }
 
