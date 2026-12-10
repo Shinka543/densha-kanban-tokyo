@@ -21,7 +21,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Update timetables from Mini Tokyo 3D
         if: github.event_name == 'schedule' || inputs.update_timetables
         run: |
@@ -36,8 +36,8 @@ jobs:
           else
             git commit -q -m "時刻表更新 (Mini Tokyo 3D $(git -C /tmp/mt3d rev-parse --short HEAD))" && git push
           fi
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
   deploy:
@@ -48,4 +48,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
