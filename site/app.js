@@ -127,10 +127,10 @@
         });
       }, function () {
         return fetchFallback().then(function (s) {
-          return { delays: s.delays || {}, info: s.info || [], at: Date.parse(s.fetchedAt) || 0, src: "GitHub Actions 經由（每 5 分鐘）", err: "" };
+          return { delays: s.delays || {}, info: s.info || [], at: Date.parse(s.fetchedAt) || 0, src: "GitHub Actions 経由（5分ごと）", err: "" };
         });
       })
-      .then(function (v) { live = v; }, function () { live.err = "即時資料暫時抓不到"; })
+      .then(function (v) { live = v; }, function () { live.err = "リアルタイムデータを一時的に取得できません"; })
       .then(function () { $("refresh").disabled = false; render(true); });
   }
 
@@ -277,7 +277,7 @@
       if (!sel.op) sel = { op: "Seibu", line: "新宿線", st: "下井草" };
     }
     syncSelects();
-    $("dataver").textContent = "時刻表資料：Mini Tokyo 3D " + (idx.upstream ? "（commit " + idx.upstream.slice(0, 7) + "）" : "") + " ・ 建置 " + idx.built;
+    $("dataver").textContent = "時刻表データ：Mini Tokyo 3D " + (idx.upstream ? "（commit " + idx.upstream.slice(0, 7) + "）" : "") + " ・ 作成 " + idx.built;
     $("op").onchange = function () { sel.op = this.value; sel.line = null; sel.st = null; syncSelects(); render(true); };
     $("line").onchange = function () {
       var prev = sel.st; sel.line = this.value; syncSelects();
@@ -299,6 +299,6 @@
     setInterval(function () { render(false); }, 1000);
     setInterval(fetchLive, LIVE_EVERY);
   }).catch(function () {
-    $("boards").textContent = "資料讀取失敗，請重新整理。";
+    $("boards").textContent = "データを読み込めませんでした。ページを再読み込みしてください。";
   });
 })();
