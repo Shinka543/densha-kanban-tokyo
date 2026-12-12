@@ -1,4 +1,4 @@
-:root{--frame:#1a1c1f;--edge:#3b3f45;--head:#e4e6e7;--ink:#101010;--sub:#4a4f55;--plate:#1565d8;--led:#ff8c1a;
+:root{--delayCol:5.6em;--frame:#1a1c1f;--edge:#3b3f45;--head:#e4e6e7;--ink:#101010;--sub:#4a4f55;--plate:#1565d8;--led:#ff8c1a;
 --glow:0 0 5px rgba(255,140,26,.7),0 0 14px rgba(255,140,26,.3);--label:#8a8f96;
 --ledSize:clamp(17px,4.2vw,36px);--ledSmall:clamp(12px,2.6vw,22px);--labelSize:clamp(10px,1.6vw,12px);
 --headSize:clamp(20px,3.8vw,34px);--enSize:clamp(10px,1.8vw,14px);--plateSize:clamp(26px,5vw,46px);
@@ -55,7 +55,15 @@ a{color:#1565d8}
   .bhead .dest{font-size:18px}
   .plate{font-size:24px}
   .led{padding:8px 10px 10px}
-  .grid{gap:0 .55em}
+  .grid{gap:0 .45em}
   .l{font-size:16px}
   .l.sm{font-size:12px}
+  .lbl{white-space:nowrap}
 }
+@media (max-width:350px){
+  .l{font-size:14px}
+  .grid{gap:0 .3em}
+}
+.ar{text-align:right}
+/* 遅れ欄：常に表示し、固定幅にする */
+.dcol{min-width:0}

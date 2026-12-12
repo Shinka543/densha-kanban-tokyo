@@ -237,17 +237,18 @@
       }
       var dirJa = INDEX.dirs[dir] || "";
       if (/方面$/.test(dirJa)) dirJa = "";
-      var notes = rows.map(noteOf), any = notes.some(Boolean);
-      var cols = "auto 1fr auto" + (any ? " auto" : "");
+      var notes = rows.map(noteOf);
+      // 遅れ欄は遅れの有無にかかわらず常に固定幅で表示する
+      var cols = "auto 1fr auto var(--delayCol)";
       html += '<div class="board"><div class="bhead" style="--lc:' + esc(l.color) + '">' +
         ((dirJa || en) ? '<div class="en">' + (dirJa ? "<b>" + esc(dirJa) + "</b>" : "") + esc(en) + "</div>" : "") +
         '<div class="dest">' + dirHtml(head) + '</div><div class="plate" title="路線記号">' + esc(code) + "</div></div>" +
         '<div class="led"><div class="grid" style="grid-template-columns:' + cols + '">' +
-        '<span class="lbl">種別</span><span class="lbl">行先</span><span class="lbl">時分</span>' + (any ? '<span class="lbl">遅れ</span>' : "");
+        '<span class="lbl">種別</span><span class="lbl">行先</span><span class="lbl ar">時分</span><span class="lbl ar">遅れ</span>';
       rows.forEach(function (r, i) {
         var m = r.m % 1440, hh = Math.floor(m / 60), mm = m % 60;
         html += '<span class="l">' + esc(r.name || r.type) + '</span><span class="l dest">' + esc(r.dest) + "</span>" +
-          '<span class="l">' + (r.next ? "翌" : "") + hh + ":" + p2(mm) + "</span>" + (any ? '<span class="l sm">' + esc(notes[i]) + "</span>" : "");
+          '<span class="l ar">' + (r.next ? "翌" : "") + hh + ":" + p2(mm) + "</span>" + '<span class="l sm ar dcol">' + esc(notes[i]) + "</span>";
       });
       html += "</div>";
       if (!rows.length) html += '<div class="empty">本日の運転は終了しました</div>';
