@@ -247,11 +247,11 @@
         '<div class="dest">' + dirHtml(head) + '</div>' +
         (pl ? '<div class="plate' + (pl.length > 3 ? " plate-sm" : "") + '" title="のりば">' + esc(pl) + "</div>" : "") + "</div>" +
         '<div class="led"><div class="grid" style="grid-template-columns:' + cols + '">' +
-        '<span class="lbl">種別</span><span class="lbl">行先</span><span class="lbl">時分</span><span class="lbl">遅れ</span>';
+        '<span class="lbl">種別</span><span class="lbl">行先</span><span class="lbl tcol">時分</span><span class="lbl">遅れ</span>';
       rows.forEach(function (r, i) {
         var m = r.m % 1440, hh = Math.floor(m / 60), mm = m % 60;
         html += '<span class="l">' + esc(r.name || r.type) + '</span><span class="l dest">' + esc(r.dest) + "</span>" +
-          '<span class="l">' + (r.next ? "翌" : "") + hh + ":" + p2(mm) + "</span>" + '<span class="l sm dcol">' + esc(notes[i]) + "</span>";
+          '<span class="l tcol">' + (r.next ? "翌" : "") + hh + ":" + p2(mm) + "</span>" + '<span class="l sm dcol">' + esc(notes[i]) + "</span>";
       });
       html += "</div>";
       if (!rows.length) html += '<div class="empty">本日の運転は終了しました</div>';
