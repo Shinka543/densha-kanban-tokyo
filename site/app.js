@@ -198,6 +198,11 @@
       msg = "電車は時刻表の予定時刻で表示しています";
     }
 
+    // 方面名は「・」の区切りでだけ折り返す（駅名の途中で切らない）
+    function dirHtml(h) {
+      var a = String(h).split("・");
+      return a.map(function (p, i) { return '<span class="dir-part">' + esc(p) + (i < a.length - 1 ? "・" : "") + "</span>"; }).join("");
+    }
     function delayOf(r) {
       var v = delays[r.t];
       if (v === undefined && r.pt) v = delays[r.pt];
@@ -236,7 +241,7 @@
       var cols = "auto 1fr auto" + (any ? " auto" : "");
       html += '<div class="board"><div class="bhead" style="--lc:' + esc(l.color) + '">' +
         ((dirJa || en) ? '<div class="en">' + (dirJa ? "<b>" + esc(dirJa) + "</b>" : "") + esc(en) + "</div>" : "") +
-        '<div class="dest">' + esc(head) + '</div><div class="plate" title="路線記号">' + esc(code) + "</div></div>" +
+        '<div class="dest">' + dirHtml(head) + '</div><div class="plate" title="路線記号">' + esc(code) + "</div></div>" +
         '<div class="led"><div class="grid" style="grid-template-columns:' + cols + '">' +
         '<span class="lbl">種別</span><span class="lbl">行先</span><span class="lbl">時分</span>' + (any ? '<span class="lbl">遅れ</span>' : "");
       rows.forEach(function (r, i) {

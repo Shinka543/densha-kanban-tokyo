@@ -45,3 +45,17 @@ button.quiet:disabled{opacity:.5}
 .callout{border:1px solid #d6d9dd;border-radius:8px;padding:12px 14px;background:#fff;font-size:14px;line-height:1.7}
 .small{font-size:13px;color:#5a6068}
 a{color:#1565d8}
+
+/* 方面名は「・」の区切りでだけ折り返す */
+.dir-part{display:inline-block;white-space:nowrap;max-width:100%}
+/* スマホ幅：収まらない場合は少し文字を小さくする */
+@media (max-width:480px){
+  main{padding:12px 10px 32px}
+  .bhead{gap:4px 8px;padding:8px 10px}
+  .bhead .dest{font-size:18px}
+  .plate{font-size:24px}
+  .led{padding:8px 10px 10px}
+  .grid{gap:0 .55em}
+  .l{font-size:16px}
+  .l.sm{font-size:12px}
+}
