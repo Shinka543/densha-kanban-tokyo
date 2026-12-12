@@ -77,9 +77,25 @@
     fillSelect($("line"), o.lines.map(function (x) { return { value: x.name, label: x.name }; }), l.name);
     var s = stObj(); sel.st = s.n;
     fillSelect($("st"), l.stations.map(function (x) { return { value: x.n, label: x.n }; }), s.n);
-    var h = "#" + encodeURIComponent(o.id) + "/" + encodeURIComponent(l.name) + "/" + encodeURIComponent(s.n);
-    if (location.hash !== h) history.replaceState(null, "", h);
-    try { localStorage.setItem("dkt-sel", JSON.stringify(sel)); } catch (e) {}
+    saveSel(sel);
+  }
+
+  function saveSel(v) {
+    var s = JSON.stringify(v);
+    try { localStorage.setItem("dkt-sel", s); } catch (e) {}
+    try { document.cookie = "dkt_sel=" + encodeURIComponent(s) + ";max-age=31536000;path=/;SameSite=Lax"; } catch (e) {}
+  }
+
+  function loadSavedSel() {
+    try {
+      var raw = localStorage.getItem("dkt-sel");
+      if (raw) { var p = JSON.parse(raw); if (p && p.op) return p; }
+    } catch (e) {}
+    try {
+      var m = document.cookie.match(/(?:^|;\s*)dkt_sel=([^;]+)/);
+      if (m) { var c = JSON.parse(decodeURIComponent(m[1])); if (c && c.op) return c; }
+    } catch (e) {}
+    return null;
   }
 
   function readHash() {
@@ -287,9 +303,12 @@
   // ---------- init ----------
   getJSON("data/index.json").then(function (idx) {
     INDEX = idx;
-    if (!readHash()) {
-      try { var saved = JSON.parse(localStorage.getItem("dkt-sel") || "null"); if (saved) sel = saved; } catch (e) {}
-      if (!sel.op) sel = { op: "Seibu", line: "新宿線", st: "下井草" };
+    var saved = loadSavedSel();
+    if (saved) {
+      sel = saved;
+      if (location.hash) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
+    } else if (!readHash()) {
+      sel = { op: "Seibu", line: "新宿線", st: "下井草" };
     }
     syncSelects();
     $("dataver").textContent = "時刻表データ：Mini Tokyo 3D " + (idx.upstream ? "（commit " + idx.upstream.slice(0, 7) + "）" : "") + " ・ 作成 " + idx.built;
