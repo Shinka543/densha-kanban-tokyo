@@ -241,7 +241,7 @@
       // 遅れ欄は遅れの有無にかかわらず常に固定幅で表示する
       var cols = "minmax(max-content,.85fr) minmax(max-content,1.35fr) minmax(max-content,.9fr) minmax(max-content,1.15fr)";
       html += '<div class="board"><div class="bhead" style="--lc:' + esc(l.color) + '">' +
-        ((dirJa || en) ? '<div class="en">' + (dirJa ? "<b>" + esc(dirJa) + "</b>" : "") + esc(en) + "</div>" : "") +
+        ((dirJa || en) ? '<div class="en">' + (dirJa ? "<b>" + esc(dirJa) + "</b>" : "") + (en ? '<span class="en-for">' + esc(en) + "</span>" : "") + "</div>" : "") +
         '<div class="dest">' + dirHtml(head) + '</div><div class="plate" title="路線記号">' + esc(code) + "</div></div>" +
         '<div class="led"><div class="grid" style="grid-template-columns:' + cols + '">' +
         '<span class="lbl">種別</span><span class="lbl">行先</span><span class="lbl">時分</span><span class="lbl">遅れ</span>';

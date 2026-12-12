@@ -67,3 +67,9 @@ a{color:#1565d8}
 .ar{text-align:right}
 /* 遅れ欄：常に表示し、固定幅にする */
 .dcol{min-width:0}
+
+/* 左側の英語（for ...）を小さく、方面名を中央揃えに */
+.bhead .en-for{display:block}
+.bhead .en{font-size:calc(var(--enSize) * .85)}
+.bhead .en b{font-size:calc(var(--enSize) * 1.1)}
+.bhead .dest{text-align:center}
