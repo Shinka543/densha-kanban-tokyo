@@ -73,3 +73,13 @@ a{color:#1565d8}
 .bhead .en{font-size:calc(var(--enSize) * .85)}
 .bhead .en b{font-size:calc(var(--enSize) * 1.1)}
 .bhead .dest{text-align:center}
+
+/* --- 路線記号は行先の直前（JR式：白地＋路線色の太枠＋黒字）、のりば番号は右端（青地・白文字） --- */
+.bhead .lcode{flex:none;align-self:center;display:inline-flex;align-items:center;justify-content:center;min-width:1.95em;height:1.95em;padding:0 .16em;background:#fff;color:#111;border:4px solid var(--lc,#888);border-radius:4px;font-weight:800;font-size:clamp(12px,2.2vw,18px);line-height:1;text-align:center;font-family:system-ui,sans-serif;letter-spacing:-.02em}
+.bhead .lcode + .dest{margin-left:-4px}
+.plate-sm{font-size:calc(var(--plateSize) * .72)}
+@media (max-width:480px){
+  .bhead .lcode{font-size:13px;min-width:2.05em;height:2.05em;border-width:3.5px;border-radius:3px;padding:0 .12em}
+  .plate{font-size:24px}
+  .plate-sm{font-size:17px}
+}

@@ -23,7 +23,7 @@
   var DIR_ORDER = ["Inbound", "Outbound", "OuterLoop", "InnerLoop", "Northbound", "Southbound", "Eastbound", "Westbound"];
 
   var $ = function (id) { return document.getElementById(id); };
-  var INDEX = null, cache = {}, mode = "auto";
+  var INDEX = null, cache = {}, mode = "auto", PLAT = {};
   var sel = { op: null, line: null, st: null };
   var live = { delays: {}, info: [], at: 0, src: "", err: "" };
   var lastSig = "", lastHtml = "", lastFoot = "";
@@ -235,6 +235,7 @@
         var ens = top.map(function (k) { return (g.en || {})[k]; });
         if (ens.every(Boolean)) en = "for " + (ens.length === 1 ? ens[0] : ens.slice(0, -1).join(", ") + " & " + ens[ens.length - 1]);
       }
+      var pl = ((PLAT[sel.op + "/" + sel.line + "/" + sel.st] || {})[dir]) || "";
       var dirJa = INDEX.dirs[dir] || "";
       if (/方面$/.test(dirJa)) dirJa = "";
       var notes = rows.map(noteOf);
@@ -242,7 +243,9 @@
       var cols = "minmax(max-content,.55fr) minmax(max-content,1.35fr) minmax(max-content,.9fr) minmax(max-content,1.15fr)";
       html += '<div class="board"><div class="bhead" style="--lc:' + esc(l.color) + '">' +
         ((dirJa || en) ? '<div class="en">' + (dirJa ? "<b>" + esc(dirJa) + "</b>" : "") + (en ? '<span class="en-for">' + esc(en) + "</span>" : "") + "</div>" : "") +
-        '<div class="dest">' + dirHtml(head) + '</div><div class="plate" title="路線記号">' + esc(code) + "</div></div>" +
+        '<span class="lcode" title="路線記号">' + esc(code) + '</span>' +
+        '<div class="dest">' + dirHtml(head) + '</div>' +
+        (pl ? '<div class="plate' + (pl.length > 3 ? " plate-sm" : "") + '" title="のりば">' + esc(pl) + "</div>" : "") + "</div>" +
         '<div class="led"><div class="grid" style="grid-template-columns:' + cols + '">' +
         '<span class="lbl">種別</span><span class="lbl">行先</span><span class="lbl">時分</span><span class="lbl">遅れ</span>';
       rows.forEach(function (r, i) {
@@ -273,6 +276,12 @@
     return String(n || "").replace(/羽田空港第[１1]・第[２2]ターミナル/g, "羽田空港").replace(/羽田空港第[２2]ターミナル/g, "羽田空港第２")
       .replace(/[〈(（][^〉)）]*[〉)）]/g, "");
   }
+  function lcInk(c) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(String(c || ""));
+    if (!m) return "#fff";
+    var n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? "#111" : "#fff";
+  }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
   // ---------- init ----------
@@ -300,6 +309,7 @@
       };
     });
     $("refresh").onclick = function () { fetchLive(); };
+    getJSON("data/platforms.json").then(function (p) { PLAT = p || {}; lastHtml = ""; render(true); }).catch(function () {});
     render(true);
     fetchLive();
     setInterval(function () { render(false); }, 1000);
