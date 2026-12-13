@@ -263,7 +263,7 @@
         '<div class="dest">' + dirHtml(head) + '</div>' +
         (pl ? '<div class="plate' + (pl.length > 3 ? " plate-sm" : "") + '" title="のりば">' + esc(pl) + "</div>" : "") + "</div>" +
         '<div class="led"><div class="grid" style="grid-template-columns:' + cols + '">' +
-        '<span class="lbl">種別</span><span class="lbl">行先</span><span class="lbl tcol">時分</span><span class="lbl">遅れ</span>';
+        '<span class="lbl">種別</span><span class="lbl">行先</span><span class="lbl tcol">時分</span><span class="lbl">お知らせ</span>';
       rows.forEach(function (r, i) {
         var m = r.m % 1440, hh = Math.floor(m / 60), mm = m % 60;
         html += '<span class="l">' + esc(r.name || r.type) + '</span><span class="l dest">' + esc(r.dest) + "</span>" +
