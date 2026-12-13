@@ -255,6 +255,12 @@
       var dirJa = INDEX.dirs[dir] || "";
       if (/方面$/.test(dirJa)) dirJa = "";
       var notes = rows.map(noteOf);
+      // 公式の運行情報がなくても、列車ごとの遅れがあればテロップにも出す
+      var bmsg = msg;
+      if (!infos.length && live.at && !live.err) {
+        var r0 = rows[0], d0 = r0 && !(r0.next && r0.m - nowMin > 180) ? delayOf(r0) : 0;
+        if (d0 >= 1) bmsg = l.name + "　先発の" + r0.dest + "ゆきは約" + d0 + "分遅れています";
+      }
       // 遅れ欄は遅れの有無にかかわらず常に固定幅で表示する
       var cols = "minmax(max-content,.55fr) minmax(max-content,1.35fr) minmax(max-content,.9fr) minmax(max-content,1.15fr)";
       html += '<div class="board"><div class="bhead" style="--lc:' + esc(l.color) + '">' +
@@ -271,8 +277,8 @@
       });
       html += "</div>";
       if (!rows.length) html += '<div class="empty">本日の運転は終了しました</div>';
-      var scroll = msg.length > 18;
-      html += '<div class="msg' + (scroll ? " sc" : "") + '"><span class="' + (scroll ? "scroll" : "") + '" style="animation-duration:' + Math.max(12, Math.round(msg.length * 0.7)) + 's">' + esc(msg) + "</span></div></div></div>";
+      var scroll = bmsg.length > 18;
+      html += '<div class="msg' + (scroll ? " sc" : "") + '"><span class="' + (scroll ? "scroll" : "") + '" style="animation-duration:' + Math.max(12, Math.round(bmsg.length * 0.7)) + 's">' + esc(bmsg) + "</span></div></div></div>";
     });
     if (!order.length) html = '<div class="board"><div class="led"><div class="empty">この駅の時刻表データがありません</div></div></div>';
     if (html !== lastHtml) { $("boards").innerHTML = html; lastHtml = html; }
