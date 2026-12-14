@@ -231,6 +231,16 @@ def main():
     }
     with open(os.path.join(OUT, "index.json"), "w", encoding="utf-8") as f:
         json.dump(index, f, ensure_ascii=False, separators=(",", ":"))
+    # station coordinates (lat, lng) for the 「附近の駅」 feature
+    coords = {}
+    for o in ops_out:
+        for ln in o["lines"]:
+            for s in ln["stations"]:
+                for sid in s["ids"]:
+                    if sid in stations and "coord" in stations[sid]:
+                        coords[sid] = [round(stations[sid]["coord"][1], 5), round(stations[sid]["coord"][0], 5)]
+    with open(os.path.join(OUT, "coords.json"), "w", encoding="utf-8") as f:
+        json.dump(coords, f, separators=(",", ":"), sort_keys=True)
     print("stations:", len(deps), "bytes:", total, "operators:", len(ops_out),
           "lines:", sum(len(o["lines"]) for o in ops_out))
 

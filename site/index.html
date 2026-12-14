@@ -14,7 +14,24 @@
   <p class="lead">鉄道会社・路線・駅の順に選ぶと、日本時間（JST）でホームの発車標に表示される次の電車を表示します。時刻は時刻表の予定時刻、「お知らせ」は列車ごとのリアルタイム遅延情報です。</p>
 
   <section>
-    <h2>発車標</h2>
+    <div class="sechead">
+      <h2>発車標</h2>
+      <div class="tools" id="tools">
+        <button type="button" id="histbtn" class="ddbtn" aria-haspopup="true" aria-expanded="false" aria-controls="histmenu">履歴 <i>▾</i></button>
+        <button type="button" id="nearbtn" class="ddbtn" aria-haspopup="true" aria-expanded="false" aria-controls="nearmenu">📍 附近の駅 <i>▾</i></button>
+        <ul id="histmenu" class="ddmenu" hidden></ul>
+        <ul id="nearmenu" class="ddmenu" hidden></ul>
+      </div>
+      <div class="sfields" id="search">
+        <input id="q" class="qi" type="search" placeholder="会社・路線・駅" aria-label="鉄道会社・路線・駅名で検索" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <input id="q2" class="qi" type="search" placeholder="駅名で絞り込み" aria-label="駅名で絞り込み" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <ul id="qlist" role="listbox" hidden></ul>
+      </div>
+    </div>
+    <div class="histbar" id="histbar" aria-label="履歴">
+      <span class="hist-t">履歴</span>
+      <ul id="histchips"></ul>
+    </div>
     <div class="controls">
       <label>鉄道会社<select id="op"></select></label>
       <label>路線<select id="line"></select></label>
