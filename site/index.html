@@ -29,6 +29,11 @@
       <span class="hist-t">入力履歴</span>
       <ul id="histchips"></ul>
     </div>
+    <!-- 常用駅（最大4件） -->
+    <div class="histbar favbar" id="favbar" aria-label="常用駅">
+      <span class="hist-t">常用駅</span>
+      <ul id="favchips"></ul>
+    </div>
     <div class="controls">
       <label>鉄道会社<select id="op"></select></label>
       <label>路線<select id="line"></select></label>
@@ -37,6 +42,7 @@
         <button data-v="auto" class="on">自動</button><button data-v="wd">平日</button><button data-v="we">土休日</button>
       </div>
       <button id="refresh" class="quiet">更新</button>
+      <button id="favadd" class="quiet" type="button">よく使う登録</button>
     </div>
     <div class="titlebar">
       <span id="stname"></span>

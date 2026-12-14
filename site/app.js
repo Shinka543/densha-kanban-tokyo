@@ -66,6 +66,7 @@
     function opt(x) { var o = document.createElement("option"); o.value = x.value; o.textContent = x.label; return o; }
   }
 
+  var favLastSel = "";
   function syncSelects() {
     var majors = INDEX.operators.filter(function (o) { return o.major; }), others = INDEX.operators.filter(function (o) { return !o.major; });
     var o = opObj(); sel.op = o.id;
@@ -78,6 +79,10 @@
     var s = stObj(); sel.st = s.n;
     fillSelect($("st"), l.stations.map(function (x) { return { value: x.n, label: x.n }; }), s.n);
     saveSel(sel);
+    var k = sel.op + "/" + sel.line + "/" + sel.st;
+    if (favLastSel && k !== favLastSel) favNotice = "";
+    favLastSel = k;
+    if ($("favchips")) favRender();
   }
 
   function saveSel(v) {
@@ -557,6 +562,62 @@
     });
   }
 
+
+  // ---------- 常用駅（最大4件・登録順） ----------
+  var FKEY = "dkt-fav", FMAX = 4, favNotice = "";
+  function favLoad() {
+    try { var v = JSON.parse(localStorage.getItem(FKEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+  function favSave(list) {
+    try { localStorage.setItem(FKEY, JSON.stringify(list.slice(0, FMAX).map(function (f) { return { op: f.op, line: f.line, st: f.st }; }))); } catch (x) {}
+  }
+  function favItems() { return favLoad().map(histFind).filter(Boolean).slice(0, FMAX); }
+  function sameStation(e) { return e.op === sel.op && e.line === sel.line && e.st === sel.st; }
+  function favRender() {
+    var ul = $("favchips"); if (!ul) return;
+    ul.innerHTML = "";
+    var items = favItems();
+    if (!items.length) { var m = document.createElement("li"); m.className = "empty-h"; m.textContent = "よく使う駅を登録すると、ここに表示されます（最大4件）"; ul.appendChild(m); }
+    items.forEach(function (e) {
+      var li = document.createElement("li"), w = document.createElement("div");
+      var b = document.createElement("button"), n = document.createElement("b"), s = document.createElement("span"), x = document.createElement("button");
+      w.className = "favchip" + (sameStation(e) ? " on" : ""); w.style.setProperty("--lc", e.color || "#888");
+      b.type = "button"; b.className = "favpick"; b.title = e.opName + " " + e.line + " " + e.st;
+      n.textContent = e.st; s.textContent = e.line; b.appendChild(n); b.appendChild(s);
+      b.addEventListener("click", function () { favNotice = ""; histPick(e); favRender(); }); // 履歴バーと同じ切り替え方
+      x.type = "button"; x.className = "favdel"; x.textContent = "×"; x.setAttribute("aria-label", e.st + "を常用駅から削除"); x.title = "削除";
+      x.addEventListener("click", function () {
+        favNotice = "";
+        favSave(favLoad().filter(function (f) { return !(f.op === e.op && f.line === e.line && f.st === e.st); }));
+        favRender();
+      });
+      w.appendChild(b); w.appendChild(x); li.appendChild(w); ul.appendChild(li);
+    });
+    if (favNotice) { var t = document.createElement("li"); t.className = "fav-note"; t.setAttribute("role", "status"); t.textContent = favNotice; ul.appendChild(t); }
+    favBtnUpdate();
+  }
+  function favBtnUpdate() {
+    var btn = $("favadd"); if (!btn) return;
+    var has = favItems().some(sameStation);
+    btn.textContent = has ? "登録済み" : "よく使う登録";
+    btn.disabled = has;
+  }
+  function favAddCurrent() {
+    var e = histFind({ op: sel.op, line: sel.line, st: sel.st });
+    if (!e) return;
+    var items = favItems();
+    favNotice = "";
+    if (items.some(sameStation)) { favRender(); return; }
+    if (items.length >= FMAX) { favNotice = "常用駅は最大4件です。×で削除してから登録してください。"; favRender(); return; }
+    items.push({ op: e.op, line: e.line, st: e.st });
+    favSave(items);
+    favRender();
+  }
+  function setupFav() {
+    if ($("favadd")) $("favadd").onclick = favAddCurrent;
+    favRender();
+  }
+
   // ---------- 附近の駅 ----------
   var COORDS = null, nearSeq = 0, NEAR_MAX = 1000; // 直線距離 1km 以内のみ
   function loadCoords() {
@@ -693,6 +754,7 @@
     $("refresh").onclick = function () { fetchLive(); };
     setupSearch();
     setupMenus();
+    setupFav();
     getJSON("data/platforms.json").then(function (p) { PLAT = p || {}; lastHtml = ""; render(true); }).catch(function () {});
     render(true);
     fetchLive();

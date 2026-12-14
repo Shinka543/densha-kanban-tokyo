@@ -145,3 +145,21 @@ li.note.warn{color:#8a5a00}
   .cand .dist{font-size:12px}
   #qlist li.note,.ddmenu li.note{font-size:11px;padding:4px 6px}
 }
+
+/* --- 常用駅（最大4件）：入力履歴バーと同じ見た目 --- */
+.histbar{margin-bottom:8px}
+.favbar{margin-bottom:12px}
+.favbar .hist-t{min-width:4em} /* 「入力履歴」と幅をそろえて、チップの左端をそろえる */
+#favchips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none;min-width:0}
+#favchips li{flex:none;max-width:100%}
+#favchips .favchip{display:flex;align-items:stretch;border:1px solid #c4c8cd;border-left:6px solid var(--lc,#888);background:#fff;border-radius:8px;overflow:hidden;max-width:100%}
+#favchips .favchip.on{background:#eef3fb;border-color:#1565d8;border-left-color:var(--lc,#888)}
+#favchips .favchip button{border:0;background:transparent;font-family:inherit;cursor:pointer}
+#favchips .favpick{display:flex;flex-direction:column;align-items:flex-start;padding:2px 4px 2px 7px;line-height:1.25;text-align:left;min-width:0}
+#favchips .favpick b{font-size:14px;color:#101010;white-space:nowrap}
+#favchips .favpick span{font-size:10px;color:#5a6068;white-space:nowrap;max-width:9em;overflow:hidden;text-overflow:ellipsis}
+#favchips .favdel{flex:none;padding:0 7px 0 4px;font-size:15px;line-height:1;color:#6a7078}
+#favchips .favdel:hover{color:#b3261e}
+#favchips .empty-h,#favchips .fav-note{font-size:12px;color:#7a8088;padding:6px 0}
+#favchips .fav-note{flex-basis:100%;color:#8a5a00;padding:0}
+#favadd:disabled{opacity:.6;cursor:default}
