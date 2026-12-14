@@ -448,15 +448,14 @@
   }
   function tokens(q) { return String(q || "").split(/[\s\u3000]+/).map(norm).filter(Boolean); }
   // 検索欄1：会社・路線・駅（空白区切りは AND）／ 検索欄2：駅名で絞り込み。両方入力した場合は AND。
-  function searchStations(q1, q2) {
-    var t1 = tokens(q1), n2 = norm(q2);
-    if (!t1.length && !n2) return [];
+  function searchStations(q1) {
+    var t1 = tokens(q1);
+    if (!t1.length) return [];
     if (!SIDX) buildSearchIndex();
-    var key = n2 || t1[t1.length - 1], out = [];
+    var key = t1[t1.length - 1], out = [];
     var majorOf = {}; INDEX.operators.forEach(function (o) { majorOf[o.id] = o.major ? 0 : 1; });
     SIDX.forEach(function (e) {
       var ok = t1.every(function (t) { return e.k.indexOf(t) >= 0 || e.ke.indexOf(t) >= 0 || e.ok.indexOf(t) >= 0 || e.oe.indexOf(t) >= 0 || e.lk.indexOf(t) >= 0 || e.le.indexOf(t) >= 0; });
-      if (ok && n2) ok = e.k.indexOf(n2) >= 0 || e.ke.indexOf(n2) >= 0;
       if (!ok) return;
       var score = (e.k === key || e.ke === key) ? 0 : (e.k.indexOf(key) === 0 || e.ke.indexOf(key) === 0) ? 1 : (e.k.indexOf(key) > 0 || e.ke.indexOf(key) > 0) ? 2 : 3;
       out.push({ e: e, score: score, major: majorOf[e.op] });
@@ -522,7 +521,7 @@
     var li = document.createElement("li"); li.className = "note " + (cls || ""); li.textContent = text; return li;
   }
   function histItems() { return histLoad().map(histFind).filter(Boolean).slice(0, HMAX); }
-  function histPick(e) { pickStation(e); histAdd(e); closeMenus(); $("q").value = ""; $("q2").value = e.st; }
+  function histPick(e) { pickStation(e); histAdd(e); closeMenus(); $("q").value = e.st; }
   // 履歴バー（常時表示）。ドロップダウンと同じ localStorage データを使う
   function histBarRender() {
     var ul = $("histchips"); ul.innerHTML = "";
@@ -548,7 +547,7 @@
   }
 
   // ---------- 附近の駅 ----------
-  var COORDS = null, nearSeq = 0;
+  var COORDS = null, nearSeq = 0, NEAR_MAX = 1000; // 直線距離 1km 以内のみ
   function loadCoords() {
     if (COORDS) return Promise.resolve(COORDS);
     return getJSON("data/coords.json").then(function (c) { COORDS = c; return c; });
@@ -571,7 +570,7 @@
       else if (d < b.d - 1) { b.d = d; b.e = e; }
       b.lines[e.op + "/" + e.line] = 1;
     });
-    return Object.keys(best).map(function (k) { return best[k]; }).sort(function (a, b) { return a.d - b.d; }).slice(0, n);
+    return Object.keys(best).map(function (k) { return best[k]; }).sort(function (a, b) { return a.d - b.d; }).filter(function (b) { return b.d <= NEAR_MAX; }).slice(0, n);
   }
   function renderNear(items, acc) {
     var ul = $("nearmenu"); ul.innerHTML = "";
@@ -582,6 +581,7 @@
       var e = b.e, c = { op: e.op, opName: e.opName, line: e.line, color: e.color, st: e.st, more: Math.max(0, Object.keys(b.lines).length - 1) };
       ul.appendChild(stItem(c, fmtDist(b.d), function () { histPick(e); }));
     });
+    if (!items.length) ul.appendChild(noteLi("1km以内に駅がありません"));
     ul.appendChild(noteLi("直線距離です（徒歩の道のりとは異なります）。"));
   }
   function openNear() {
@@ -606,7 +606,7 @@
     document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeMenus(); });
   }
   function setupSearch() {
-    var q = $("q"), q2 = $("q2"), ul = $("qlist"), cands = [], act = -1, composing = false, MAXC = 40;
+    var q = $("q"), ul = $("qlist"), cands = [], act = -1, composing = false, MAXC = 40;
     function close() { ul.hidden = true; act = -1; }
     function paint() {
       Array.prototype.forEach.call(ul.querySelectorAll(".cand"), function (li, i) { li.classList.toggle("on", i === act); });
@@ -614,14 +614,14 @@
     }
     function choose(i) {
       var e = cands[i]; if (!e) return;
-      pickStation(e); histAdd(e); q.value = ""; q2.value = e.st; close(); q.blur(); q2.blur();
+      pickStation(e); histAdd(e); q.value = e.st; close(); q.blur();
     }
     function show() {
       closeMenus();
-      var all = searchStations(q.value, q2.value);
+      var all = searchStations(q.value);
       cands = all.slice(0, MAXC);
       ul.innerHTML = "";
-      if (!q.value.trim() && !q2.value.trim()) { close(); return; }
+      if (!q.value.trim()) { close(); return; }
       if (!cands.length) ul.appendChild(noteLi("一致する駅がありません"));
       cands.forEach(function (e, i) {
         var li = stItem(e, "", function () { choose(i); });
@@ -632,10 +632,10 @@
       if (all.length > MAXC) ul.appendChild(noteLi("ほか " + (all.length - MAXC) + " 件。駅名や会社名を追加して絞り込んでください。"));
       act = cands.length ? 0 : -1; paint(); ul.hidden = false;
       // 駅名が完全一致し、候補がひとつだけならそのまま切り替える
-      var n2 = norm(q2.value), t1 = tokens(q.value);
-      if (!composing && all.length === 1 && (n2 ? all[0].k === n2 : (t1.length === 1 && all[0].k === t1[0]))) choose(0);
+      var t1 = tokens(q.value);
+      if (!composing && all.length === 1 && t1.length === 1 && all[0].k === t1[0]) choose(0);
     }
-    [q, q2].forEach(function (inp) {
+    [q].forEach(function (inp) {
       inp.addEventListener("input", function () { if (!composing) show(); });
       inp.addEventListener("compositionstart", function () { composing = true; });
       inp.addEventListener("compositionend", function () { composing = false; show(); });
