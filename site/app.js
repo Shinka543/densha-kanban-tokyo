@@ -521,7 +521,18 @@
     var li = document.createElement("li"); li.className = "note " + (cls || ""); li.textContent = text; return li;
   }
   function histItems() { return histLoad().map(histFind).filter(Boolean).slice(0, HMAX); }
-  function histPick(e) { pickStation(e); histAdd(e); closeMenus(); $("q").value = e.st; }
+  // 下の3つのプルダウン：最後の変更から60秒たったら、そのときの駅を入力履歴に入れる
+  var SEL_HIST_WAIT = 60000, selHistTimer = null;
+  function cancelSelHist() { if (selHistTimer) { clearTimeout(selHistTimer); selHistTimer = null; } }
+  function scheduleSelHist() {
+    cancelSelHist();
+    selHistTimer = setTimeout(function () {
+      selHistTimer = null;
+      var e = histFind({ op: sel.op, line: sel.line, st: sel.st });
+      if (e) histAdd(e);
+    }, SEL_HIST_WAIT);
+  }
+  function histPick(e) { cancelSelHist(); pickStation(e); histAdd(e); closeMenus(); $("q").value = e.st; }
   // 履歴バー（常時表示）。ドロップダウンと同じ localStorage データを使う
   function histBarRender() {
     var ul = $("histchips"); ul.innerHTML = "";
@@ -614,7 +625,7 @@
     }
     function choose(i) {
       var e = cands[i]; if (!e) return;
-      pickStation(e); histAdd(e); q.value = e.st; close(); q.blur();
+      cancelSelHist(); pickStation(e); histAdd(e); q.value = e.st; close(); q.blur();
     }
     function show() {
       closeMenus();
@@ -664,13 +675,13 @@
     }
     syncSelects();
     $("dataver").textContent = "時刻表データ：Mini Tokyo 3D " + (idx.upstream ? "（commit " + idx.upstream.slice(0, 7) + "）" : "") + " ・ 作成 " + idx.built;
-    $("op").onchange = function () { sel.op = this.value; sel.line = null; sel.st = null; syncSelects(); render(true); };
+    $("op").onchange = function () { sel.op = this.value; sel.line = null; sel.st = null; syncSelects(); render(true); scheduleSelHist(); };
     $("line").onchange = function () {
       var prev = sel.st; sel.line = this.value; syncSelects();
       if (lineObj().stations.some(function (x) { return x.n === prev; })) { sel.st = prev; syncSelects(); }
-      render(true);
+      render(true); scheduleSelHist();
     };
-    $("st").onchange = function () { sel.st = this.value; syncSelects(); render(true); };
+    $("st").onchange = function () { sel.st = this.value; syncSelects(); render(true); scheduleSelHist(); };
     window.addEventListener("hashchange", function () { readHash(); syncSelects(); render(true); });
     Array.prototype.forEach.call(document.querySelectorAll("#mode button"), function (b) {
       b.onclick = function () {
