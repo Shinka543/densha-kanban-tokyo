@@ -600,7 +600,7 @@
     }, function () { fail("駅の位置データを読み込めませんでした。"); });
   }
   function setupMenus() {
-    regMenu("hist", $("histbtn"), $("histmenu"), histRender);
+    if ($("histbtn")) regMenu("hist", $("histbtn"), $("histmenu"), histRender);
     regMenu("near", $("nearbtn"), $("nearmenu"), openNear);
     document.addEventListener("click", function () { closeMenus(); });
     document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeMenus(); });
