@@ -204,10 +204,10 @@
     // line status
     var rws = l.rws;
     var infos = (live.info || []).filter(function (x) { return rws.indexOf(x.railway) >= 0; });
-    var severe = infos.filter(function (x) { return x.suspended || /見合わせ|運休/.test((x.status && x.status.ja) || "") || (x.ranges || []).some(function (r) { return r.kind === "suspended"; }); });
+    var severe = infos.filter(function (x) { var lb = infoLabel(x); return lb === "運転見合わせ" || lb === "運休" || x.suspended || /見合わせ|運休/.test((x.status && x.status.ja) || "") || (x.ranges || []).some(function (r) { return r.kind === "suspended"; }); });
     var msg;
     if (infos.length) {
-      msg = infos.map(function (x) { return l.name + " " + ((x.status && x.status.ja) || "運行情報") + (x.text && x.text.ja ? "：" + x.text.ja : ""); }).join("　　");
+      msg = infos.map(function (x) { return l.name + " " + infoLabel(x) + (x.text && x.text.ja ? "：" + x.text.ja : ""); }).join("　　");
     } else if (live.at && !live.err) {
       msg = l.name + "　現在、遅れなどの運行情報はありません";
     } else {
@@ -224,11 +224,132 @@
       if (v === undefined && r.pt) v = delays[r.pt];
       return v ? Math.floor(v / 60000) : 0;
     }
+    // 公式の分類名（その他 など）を JR東日本アプリ風の表示名にそろえる
+    function infoLabel(x) {
+      var st = (x.status && x.status.ja) || "", tx = (x.text && x.text.ja) || "", all = st + " " + tx;
+      if (x.suspended || /見合わせ/.test(all) || (x.ranges || []).some(function (q) { return q.kind === "suspended"; })) return "運転見合わせ";
+      if (/運休/.test(tx) && !/遅れ|遅延/.test(tx)) return "運休";
+      if (/遅れ|遅延/.test(all)) return "遅延";
+      if (/再開/.test(all)) return "運転再開";
+      return st || "運行情報";
+    }
+    // 路線上の駅の位置（index.json の stations の並び順）
+    var stOrder = l.stations;
+    function lastSeg(id) { var a = String(id || "").split("."); return a[a.length - 1]; }
+    // 他路線も含めて、id（または id の末尾）に対応する駅を探す
+    function findStationsAnywhere(id) {
+      var seg = lastSeg(id), exact = [], bySeg = [];
+      INDEX.operators.forEach(function (op) {
+        op.lines.forEach(function (ln) {
+          ln.stations.forEach(function (st) {
+            var ids = st.ids || [];
+            if (ids.indexOf(id) >= 0) exact.push(st);
+            else if (ids.some(function (x) { return lastSeg(x) === seg; })) bySeg.push(st);
+          });
+        });
+      });
+      return exact.length ? exact : bySeg;
+    }
+    // 区間の端の駅の位置。otherId は同じ区間のもう一方の端
+    function idxOfId(id, otherId) {
+      var i, seg = lastSeg(id);
+      for (i = 0; i < stOrder.length; i++) if ((stOrder[i].ids || []).indexOf(id) >= 0) return i;
+      // 1) id の末尾で照合
+      var hits = [];
+      for (i = 0; i < stOrder.length; i++) if ((stOrder[i].ids || []).some(function (x) { return lastSeg(x) === seg; })) hits.push(i);
+      if (hits.length === 1) return hits[0];
+      // 2) 駅名で照合
+      var found = findStationsAnywhere(id);
+      for (var f = 0; f < found.length; f++) {
+        var k = idxOfName(found[f].n);
+        if (k >= 0) return k;
+      }
+      // 3) この路線の一覧にない駅（接続路線にだけある駅）なら、その方向の路線の端として扱う
+      if (found.length && stOrder.length) {
+        var o = otherId ? idxOfId(otherId) : -1; // もう一方の端（完全一致のみ）
+        var n = stOrder.length - 1;
+        if (o >= 0) {
+          // もう一方の端から遠い側の端を、区間が延びる方向の端とみなす
+          if (o === 0) return n;
+          if (o === n) return 0;
+          return (n - o) <= o ? n : 0;
+        }
+        return -1;
+      }
+      return -1;
+    }
+    function idxOfName(n) {
+      n = shortName(n);
+      for (var i = 0; i < stOrder.length; i++) if (stOrder[i].n === n || shortName(stOrder[i].n) === n) return i;
+      return -1;
+    }
+    var curIdx = stOrder.indexOf(s);
+    // 区間指定のある運行情報：その列車が運休区間とどう関わるか
+    //   null=影響なし / {inside:true}=区間内（または端の駅から区間内へ） / {cut:端の駅名}=区間外から区間に入る / {unknown:true}=位置不明
+    function rangeEffect(rg, r) {
+      if (!rg.from || !rg.to) return { unknown: true };
+      var a = idxOfId(rg.from, rg.to), b = idxOfId(rg.to, rg.from), c = curIdx, d = idxOfName(r.dest);
+      if (a < 0 || b < 0 || c < 0) return { unknown: true };
+      var lo = Math.min(a, b), hi = Math.max(a, b);
+      if (c > lo && c < hi) return { inside: true }; // 区間内
+      if (d < 0 || d === c) return { unknown: true }; // 行先の位置が分からなければ安全側
+      var dir = d > c ? 1 : -1;
+      if ((c === lo && dir > 0) || (c === hi && dir < 0)) return { inside: true }; // 端の駅から区間内へ向かう
+      if (dir > 0 && c < lo && d > lo) return { cut: stOrder[lo].n }; // 行先が手前の端より先＝区間に入る
+      if (dir < 0 && c > hi && d < hi) return { cut: stOrder[hi].n };
+      return null;
+    }
+    // 本文の時間帯（09:35頃〜15:25頃、始発〜06:40頃まで、20:10頃から など）
+    function timeWindows(tx) {
+      var w = [], m, T = "[〜～~\\-]", re;
+      re = new RegExp("(\\d{1,2})[:：](\\d{2})頃?\\s*" + T + "\\s*(\\d{1,2})[:：](\\d{2})", "g");
+      while ((m = re.exec(tx))) w.push([+m[1] * 60 + +m[2], +m[3] * 60 + +m[4]]);
+      re = new RegExp("始発\\s*" + T + "\\s*(\\d{1,2})[:：](\\d{2})", "g");
+      while ((m = re.exec(tx))) w.push([0, +m[1] * 60 + +m[2]]);
+      re = new RegExp("(?:^|[、。,\\sと])" + T + "\\s*(\\d{1,2})[:：](\\d{2})頃?まで", "g");
+      while ((m = re.exec(tx))) w.push([0, +m[1] * 60 + +m[2]]);
+      re = /(\d{1,2})[:：](\d{2})頃?から/g;
+      while ((m = re.exec(tx))) w.push([+m[1] * 60 + +m[2], 1440 * 2]);
+      return w;
+    }
+    function inWindows(x, r) {
+      var w = timeWindows((x.text && x.text.ja) || "");
+      if (!w.length) return true;
+      var t = r.m % 1440;
+      return w.some(function (q) { return q[0] <= q[1] ? (t >= q[0] && t <= q[1]) : (t >= q[0] || t <= q[1]); });
+    }
+    // 行ごとの運行情報の影響：{label} または {cut: 駅名}
+    function severeEffectFor(r) {
+      for (var i = 0; i < severe.length; i++) {
+        var x = severe[i];
+        if (!inWindows(x, r)) continue;
+        var lb = infoLabel(x), rgs = (x.ranges || []).filter(function (q) { return q.from && q.to; });
+        if (!rgs.length) return { label: lb };
+        var cut = null, hit = false;
+        for (var j = 0; j < rgs.length; j++) {
+          var e = rangeEffect(rgs[j], r);
+          if (!e) continue;
+          hit = true;
+          if (e.inside || e.unknown) return { label: lb };
+          if (!cut) cut = e.cut;
+        }
+        if (hit) return lb === "運転見合わせ" ? { cut: cut } : { label: lb };
+      }
+      return null;
+    }
     function noteOf(r) {
       var dm = r.next && r.m - nowMin > 180 ? 0 : delayOf(r);
       if (dm >= 1) return "約" + dm + "分遅れ";
-      if (severe.length && !(delays[r.t] !== undefined)) return (severe[0].status && severe[0].status.ja) || "運転見合わせ";
+      if (severe.length && !(delays[r.t] !== undefined)) {
+        var e = severeEffectFor(r);
+        return e ? (e.cut ? e.cut + "まで" : e.label) : "";
+      }
       return "";
+    }
+    // 区間外から運休区間に入る列車は、行先を区間の手前の駅までに置き換える
+    function destOf(r) {
+      if (severe.length) { var e = severeEffectFor(r); if (e && e.cut) return e.cut; }
+      return r.dest;
     }
 
     var html = "";
@@ -272,7 +393,7 @@
         '<span class="lbl">種別</span><span class="lbl">行先</span><span class="lbl tcol">時分</span><span class="lbl">お知らせ</span>';
       rows.forEach(function (r, i) {
         var m = r.m % 1440, hh = Math.floor(m / 60), mm = m % 60;
-        html += '<span class="l">' + esc(r.name || r.type) + '</span><span class="l dest">' + esc(r.dest) + "</span>" +
+        html += '<span class="l">' + esc(r.name || r.type) + '</span><span class="l dest">' + esc(destOf(r)) + "</span>" +
           '<span class="l tcol">' + (r.next ? "翌" : "") + hh + ":" + p2(mm) + "</span>" + '<span class="l sm dcol">' + esc(notes[i]) + "</span>";
       });
       html += "</div>";
