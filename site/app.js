@@ -521,8 +521,8 @@
     var li = document.createElement("li"); li.className = "note " + (cls || ""); li.textContent = text; return li;
   }
   function histItems() { return histLoad().map(histFind).filter(Boolean).slice(0, HMAX); }
-  // 下の3つのプルダウン：最後の変更から60秒たったら、そのときの駅を入力履歴に入れる
-  var SEL_HIST_WAIT = 60000, selHistTimer = null;
+  // 下の3つのプルダウン：最後の変更から10秒たったら、そのときの駅を入力履歴に入れる
+  var SEL_HIST_WAIT = 10000, selHistTimer = null;
   function cancelSelHist() { if (selHistTimer) { clearTimeout(selHistTimer); selHistTimer = null; } }
   function scheduleSelHist() {
     cancelSelHist();
