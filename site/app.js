@@ -547,7 +547,7 @@
   }
 
   // ---------- 附近の駅 ----------
-  var COORDS = null, nearSeq = 0, NEAR_MAX = 1000; // 直線距離 1km 以内のみ
+  var COORDS = null, nearSeq = 0, NEAR_MAX = 1500; // 直線距離 1.5km 以内のみ
   function loadCoords() {
     if (COORDS) return Promise.resolve(COORDS);
     return getJSON("data/coords.json").then(function (c) { COORDS = c; return c; });
@@ -581,7 +581,7 @@
       var e = b.e, c = { op: e.op, opName: e.opName, line: e.line, color: e.color, st: e.st, more: Math.max(0, Object.keys(b.lines).length - 1) };
       ul.appendChild(stItem(c, fmtDist(b.d), function () { histPick(e); }));
     });
-    if (!items.length) ul.appendChild(noteLi("1km以内に駅がありません"));
+    if (!items.length) ul.appendChild(noteLi("1.5km以内に駅がありません"));
     ul.appendChild(noteLi("直線距離です（徒歩の道のりとは異なります）。"));
   }
   function openNear() {
