@@ -131,3 +131,17 @@ li.note.warn{color:#8a5a00}
   .tools{order:2}
   #qlist{width:100%}
 }
+
+/* スマホ：ドロップダウンの右端を「更新」ボタンの右端（390px幅で246px）までに収めるため、文字と余白を小さくする */
+@media (max-width:480px){
+  .sechead{position:relative}
+  .tools{position:static}
+  #qlist,.ddmenu{left:0;right:auto;width:236px;padding:3px}
+  .cand{gap:6px;padding:5px 6px;line-height:1.25}
+  .cand .sw{width:5px}
+  .cand .op{font-size:11px}
+  .cand .ln{font-size:11px}
+  .cand .nm{font-size:13px}
+  .cand .dist{font-size:12px}
+  #qlist li.note,.ddmenu li.note{font-size:11px;padding:4px 6px}
+}
