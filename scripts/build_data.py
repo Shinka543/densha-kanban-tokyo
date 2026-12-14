@@ -238,7 +238,7 @@ def main():
     for o in ops_out:
         for ln in o["lines"]:
             st = ln["stations"]
-            if len(st) < 2 or st[0]["n"] == st[-1]["n"] or ln["name"] in ("山手線", "大江戸線"):
+            if len(st) < 2 or st[0]["n"] == st[-1]["n"] or ln["name"] in ("山手線", "大江戸線", "池袋線"):
                 continue
             da, db = _tkdist(st[0]["ids"][0]), _tkdist(st[-1]["ids"][0])
             if da is not None and db is not None and db < da:
