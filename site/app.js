@@ -617,11 +617,19 @@
     if (!items.length) { var m = document.createElement("li"); m.className = "empty-h"; m.textContent = "まだ履歴がありません"; ul.appendChild(m); return; }
     items.forEach(function (e) {
       var li = document.createElement("li"), b = document.createElement("button"), n = document.createElement("b"), s = document.createElement("span");
-      b.type = "button"; b.style.setProperty("--lc", e.color || "#888"); b.title = e.opName + " " + e.line + " " + e.st;
+      var w = document.createElement("div"), x = document.createElement("button");
+      w.className = "favchip" + ((e.op === sel.op && e.line === sel.line && e.st === sel.st) ? " on" : ""); w.style.setProperty("--lc", e.color || "#888");
+      b.type = "button"; b.className = "favpick"; b.title = e.opName + " " + e.line + " " + e.st;
       n.textContent = e.st; s.textContent = e.line;
-      if (e.op === sel.op && e.line === sel.line && e.st === sel.st) b.className = "on";
-      b.appendChild(n); b.appendChild(s); li.appendChild(b);
+      b.appendChild(n); b.appendChild(s);
       b.addEventListener("click", function () { histPick(e); });
+      x.type = "button"; x.className = "favdel"; x.textContent = "×"; x.setAttribute("aria-label", e.st + "を履歴から削除"); x.title = "削除";
+      x.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        try { localStorage.setItem(HKEY, JSON.stringify(histLoad().filter(function (h) { return !(h.op === e.op && h.line === e.line && h.st === e.st); }))); } catch (err) {}
+        histBarRender(); if ($("histmenu") && !$("histmenu").hidden) histRender();
+      });
+      w.appendChild(b); w.appendChild(x); li.appendChild(w);
       ul.appendChild(li);
     });
   }
