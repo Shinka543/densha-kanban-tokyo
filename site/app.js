@@ -78,7 +78,7 @@
     var l = lineObj(); sel.line = l.name;
     fillSelect($("line"), o.lines.map(function (x) { return { value: x.name, label: x.name }; }), l.name);
     var s = stObj(); sel.st = s.n;
-    fillSelect($("st"), l.stations.map(function (x) { return { value: x.n, label: x.n }; }), s.n);
+    fillSelect($("st"), (l.rev ? l.stations.slice().reverse() : l.stations).map(function (x) { return { value: x.n, label: x.n }; }), s.n);
     saveSel(sel);
     var k = sel.op + "/" + sel.line + "/" + sel.st;
     if (favLastSel && k !== favLastSel) favNotice = "";

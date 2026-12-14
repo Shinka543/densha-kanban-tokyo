@@ -4,7 +4,7 @@
 Usage: python3 scripts/build_data.py <path-to-mini-tokyo-3d/data> [upstream-commit]
 Writes site/data/index.json and site/data/st/<station-id>.json
 """
-import json, os, sys, glob, shutil, collections, datetime
+import json, math, os, sys, glob, shutil, collections, datetime
 
 SRC = sys.argv[1]
 COMMIT = sys.argv[2] if len(sys.argv) > 2 else ""
@@ -229,6 +229,20 @@ def main():
         "dirsEn": {k: v["title"].get("en", "") for k, v in dirs.items()},
         "operators": ops_out,
     }
+    # 駅セレクトの表示順：東京駅に近い端から並べる（環状線は除く）。データの並びは変えず rev フラグのみ付ける
+    def _tkdist(sid):
+        if sid not in stations or "coord" not in stations[sid]:
+            return None
+        lng, lat = stations[sid]["coord"][0], stations[sid]["coord"][1]
+        return math.hypot((lat - 35.6812) * 111, (lng - 139.7671) * 111 * math.cos(math.radians(35.68)))
+    for o in ops_out:
+        for ln in o["lines"]:
+            st = ln["stations"]
+            if len(st) < 2 or st[0]["n"] == st[-1]["n"] or ln["name"] in ("山手線", "大江戸線"):
+                continue
+            da, db = _tkdist(st[0]["ids"][0]), _tkdist(st[-1]["ids"][0])
+            if da is not None and db is not None and db < da:
+                ln["rev"] = True
     with open(os.path.join(OUT, "index.json"), "w", encoding="utf-8") as f:
         json.dump(index, f, ensure_ascii=False, separators=(",", ":"))
     # station coordinates (lat, lng) for the 「附近の駅」 feature
