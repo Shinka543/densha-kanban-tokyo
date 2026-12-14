@@ -5,6 +5,7 @@
   var INFO_URL = "https://mini-tokyo.appspot.com/traininfo";
   var FALLBACK_URL = "https://raw.githubusercontent.com/" + REPO + "/status/status.json";
   var LIVE_EVERY = 60000; // ブラウザから直接取りに行く間隔
+  var YAHOO_MAX_AGE = 60 * 60000; // status.json の Yahoo!路線情報がこれより古いときは使わない
   var ROWS = 4;
   var JST = 9 * 3600000;
   var DOW = ["日", "月", "火", "水", "木", "金", "土"];
@@ -135,20 +136,68 @@
   function fetchFallback() {
     return getJSON(FALLBACK_URL + "?t=" + Math.floor(Date.now() / 60000));
   }
-  // Mini Tokyo 3D はときどき 503 を返す（CORS ヘッダなし）ので、1回リトライしてから GitHub Actions 版に切り替える
+  // Yahoo!路線情報（GitHub Actions が status.json に保存したもの）を、看板が使う運行情報の形にそろえる。
+  // 1路線が複数の railway にまたがるときは railway ごとに1件ずつ作る。
+  function yahooItems(y, now) {
+    var out = [];
+    if (!y || !y.items) return out;
+    var at = Date.parse(y.fetchedAt) || 0;
+    if (!at || now - at > YAHOO_MAX_AGE) return out;
+    y.items.forEach(function (it) {
+      var sev = it.label === "運転見合わせ" || it.label === "運休";
+      (it.railways || []).forEach(function (rw) {
+        out.push({
+          operator: rw.split(".")[0], railway: rw, src: "yahoo", label: it.label, partial: !!it.partial,
+          status: { ja: it.status || "" }, text: { ja: it.text || "" }, suspended: false, postedAt: it.postedAt || "", resumeAt: it.resumeAt || "",
+          ranges: (it.sections || []).map(function (q) { return { fromName: q.fromName, toName: q.toName, kind: sev ? "suspended" : "delay" }; })
+        });
+      });
+    });
+    return out;
+  }
+  function normText(s) { return String(s || "").replace(/[\s　。、，,.]/g, ""); }
+  // Mini Tokyo 3D と Yahoo!路線情報の運行情報を路線ごとにあわせる（どちらか一方にしかない情報も落とさない）。
+  // 同じ路線に同じ内容（本文が同じ）があれば1件にまとめ、内容が違えば両方残す（原因が別のことがある）。
+  function mergeInfo(mt, yh) {
+    var out = (mt || []).slice();
+    (yh || []).forEach(function (y) {
+      var yt = normText(y.text && y.text.ja);
+      var dup = out.some(function (m) {
+        if (m.railway !== y.railway) return false;
+        var mx = normText(m.text && m.text.ja);
+        return !!(mx && yt && (mx === yt || mx.indexOf(yt) >= 0 || yt.indexOf(mx) >= 0));
+      });
+      if (!dup) out.push(y);
+    });
+    return out;
+  }
+  function withYahoo(v, fb) {
+    var y = fb && fb.yahoo, now = Date.now(), yi = yahooItems(y, now);
+    v.info = mergeInfo(v.info, yi);
+    if (y && y.items && Date.parse(y.fetchedAt) && now - Date.parse(y.fetchedAt) <= YAHOO_MAX_AGE) {
+      v.src += "＋Yahoo!路線情報 " + hm(Date.parse(y.fetchedAt));
+    }
+    return v;
+  }
+  // Mini Tokyo 3D はときどき 503 を返す（CORS ヘッダなし）ので、1回リトライしてから GitHub Actions 版に切り替える。
+  // status.json（Mini Tokyo 3D の控え＋Yahoo!路線情報）は毎回読み、運行情報をあわせる。
   function fetchLive() {
     $("refresh").disabled = true;
     var infoP = retry(INFO_URL, 1).catch(function () { return null; });
+    var fbP = fetchFallback().catch(function () { return null; });
     return retry(TID_URL, 1)
       .then(function (tid) {
-        return infoP.then(function (info) {
-          if (info) return { delays: compactTid(tid), info: info, at: Date.now(), src: "Mini Tokyo 3D（直接取得）", err: "" };
-          return fetchFallback().then(function (s) { return { delays: compactTid(tid), info: s.info || [], at: Date.now(), src: "Mini Tokyo 3D（直接取得）", err: "" }; },
-            function () { return { delays: compactTid(tid), info: [], at: Date.now(), src: "Mini Tokyo 3D（直接取得・運行情報なし）", err: "" }; });
+        return Promise.all([infoP, fbP]).then(function (a) {
+          var info = a[0], fb = a[1], v = { delays: compactTid(tid), at: Date.now(), err: "" };
+          if (info) { v.info = info; v.src = "Mini Tokyo 3D（直接取得）"; }
+          else if (fb) { v.info = fb.info || []; v.src = "Mini Tokyo 3D（直接取得）"; }
+          else { v.info = []; v.src = "Mini Tokyo 3D（直接取得・運行情報なし）"; }
+          return withYahoo(v, fb);
         });
       }, function () {
-        return fetchFallback().then(function (s) {
-          return { delays: s.delays || {}, info: s.info || [], at: Date.parse(s.fetchedAt) || 0, src: "GitHub Actions 経由（5分ごと）", err: "" };
+        return fbP.then(function (s) {
+          if (!s) throw new Error("no data");
+          return withYahoo({ delays: s.delays || {}, info: s.info || [], at: Date.parse(s.fetchedAt) || 0, src: "GitHub Actions 経由（5分ごと）", err: "" }, s);
         });
       })
       .then(function (v) { live = v; }, function () { live.err = "リアルタイムデータを一時的に取得できません"; })
@@ -209,7 +258,21 @@
     // line status
     var rws = l.rws;
     var infos = (live.info || []).filter(function (x) { return rws.indexOf(x.railway) >= 0; });
-    var severe = infos.filter(function (x) { var lb = infoLabel(x); return lb === "運転見合わせ" || lb === "運休" || x.suspended || /見合わせ|運休/.test((x.status && x.status.ja) || "") || (x.ranges || []).some(function (r) { return r.kind === "suspended"; }); });
+    // Yahoo!路線情報の件が複数の railway に展開されて同じ内容が並ぶのを1件にする
+    var seenY = {};
+    infos = infos.filter(function (x) {
+      if (x.src !== "yahoo") return true;
+      var k = infoLabel(x) + "|" + ((x.text && x.text.ja) || "");
+      if (seenY[k]) return false;
+      seenY[k] = 1;
+      return true;
+    });
+    var severe = infos.filter(function (x) {
+      // Yahoo!路線情報の件は、整理済みの表示名だけで判断する（運転再開・遅延・一部列車だけの運休は行に反映しない）
+      if (x.src === "yahoo") return !x.partial && (x.label === "運転見合わせ" || x.label === "運休");
+      var lb = infoLabel(x);
+      return lb === "運転見合わせ" || lb === "運休" || x.suspended || /見合わせ|運休/.test((x.status && x.status.ja) || "") || (x.ranges || []).some(function (r) { return r.kind === "suspended"; });
+    });
     var msg;
     if (infos.length) {
       msg = infos.map(function (x) { return l.name + " " + infoLabel(x) + (x.text && x.text.ja ? "：" + x.text.ja : ""); }).join("　　");
@@ -231,6 +294,7 @@
     }
     // 公式の分類名（その他 など）を JR東日本アプリ風の表示名にそろえる
     function infoLabel(x) {
+      if (x.label) return x.label; // Yahoo!路線情報の件（サーバー側で分類済み）
       var st = (x.status && x.status.ja) || "", tx = (x.text && x.text.ja) || "", all = st + " " + tx;
       if (x.suspended || /見合わせ/.test(all) || (x.ranges || []).some(function (q) { return q.kind === "suspended"; })) return "運転見合わせ";
       if (/運休/.test(tx) && !/遅れ|遅延/.test(tx)) return "運休";
@@ -291,13 +355,21 @@
     var curIdx = stOrder.indexOf(s);
     // 区間指定のある運行情報：その列車が運休区間とどう関わるか
     //   null=影響なし / {inside:true}=区間内（または端の駅から区間内へ） / {cut:端の駅名}=区間外から区間に入る / {unknown:true}=位置不明
+    // 駅名での区間指定（Yahoo!路線情報）は、駅を特定できなければ「影響なし」にする（走っている列車に運休を付けない）
+    function looseIdx(n, fromEnd) {
+      n = String(n || "").replace(/駅$/, "");
+      var i = idxOfName(n);
+      for (var k = 1; i < 0 && k <= n.length - 2; k++) i = idxOfName(fromEnd ? n.slice(k) : n.slice(0, n.length - k));
+      return i;
+    }
     function rangeEffect(rg, r) {
-      if (!rg.from || !rg.to) return { unknown: true };
-      var a = idxOfId(rg.from, rg.to), b = idxOfId(rg.to, rg.from), c = curIdx, d = idxOfName(r.dest);
-      if (a < 0 || b < 0 || c < 0) return { unknown: true };
+      var byName = !!rg.fromName, U = byName ? null : { unknown: true };
+      if (!byName && (!rg.from || !rg.to)) return U;
+      var a = byName ? looseIdx(rg.fromName, true) : idxOfId(rg.from, rg.to), b = byName ? looseIdx(rg.toName, false) : idxOfId(rg.to, rg.from), c = curIdx, d = idxOfName(r.dest);
+      if (a < 0 || b < 0 || c < 0) return U;
       var lo = Math.min(a, b), hi = Math.max(a, b);
       if (c > lo && c < hi) return { inside: true }; // 区間内
-      if (d < 0 || d === c) return { unknown: true }; // 行先の位置が分からなければ安全側
+      if (d < 0 || d === c) return U; // 行先の位置が分からなければ安全側（駅名指定のときは影響なし）
       var dir = d > c ? 1 : -1;
       if ((c === lo && dir > 0) || (c === hi && dir < 0)) return { inside: true }; // 端の駅から区間内へ向かう
       if (dir > 0 && c < lo && d > lo) return { cut: stOrder[lo].n }; // 行先が手前の端より先＝区間に入る
@@ -328,7 +400,7 @@
       for (var i = 0; i < severe.length; i++) {
         var x = severe[i];
         if (!inWindows(x, r)) continue;
-        var lb = infoLabel(x), rgs = (x.ranges || []).filter(function (q) { return q.from && q.to; });
+        var lb = infoLabel(x), rgs = (x.ranges || []).filter(function (q) { return (q.from && q.to) || (q.fromName && q.toName); });
         if (!rgs.length) return { label: lb };
         var cut = null, hit = false;
         for (var j = 0; j < rgs.length; j++) {

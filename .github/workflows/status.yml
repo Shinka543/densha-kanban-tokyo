@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           sparse-checkout: scripts
-      - name: Fetch Mini Tokyo 3D live data
+      - name: Fetch Mini Tokyo 3D live data + Yahoo!路線情報
         run: |
           mkdir -p out
           python3 scripts/fetch_status.py out/status.json
