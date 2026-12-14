@@ -547,7 +547,7 @@
   }
 
   // ---------- 履歴 ----------
-  var HKEY = "dkt-hist", HMAX = 8;
+  var HKEY = "dkt-hist", HMAX = 6;
   function histLoad() {
     try { var v = JSON.parse(localStorage.getItem(HKEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
   }
