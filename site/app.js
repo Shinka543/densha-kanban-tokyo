@@ -547,7 +547,7 @@
   }
 
   // ---------- 附近の駅 ----------
-  var COORDS = null, nearSeq = 0, NEAR_MAX = 1500; // 直線距離 1.5km 以内のみ
+  var COORDS = null, nearSeq = 0, NEAR_MAX = 1000; // 直線距離 1km 以内のみ
   function loadCoords() {
     if (COORDS) return Promise.resolve(COORDS);
     return getJSON("data/coords.json").then(function (c) { COORDS = c; return c; });
@@ -558,7 +558,7 @@
     return 2 * R * Math.asin(Math.sqrt(a));
   }
   function fmtDist(m) { return m < 1000 ? "約" + (Math.round(m / 10) * 10 || 10) + "m" : "約" + (m / 1000).toFixed(1) + "km"; }
-  function nearest(lat, lng, n) {
+  function nearest(lat, lng) {
     if (!SIDX) buildSearchIndex();
     var best = {}; // 駅名ごとにまとめる（同じ駅の複数路線・会社は1件）
     SIDX.forEach(function (e) {
@@ -570,7 +570,7 @@
       else if (d < b.d - 1) { b.d = d; b.e = e; }
       b.lines[e.op + "/" + e.line] = 1;
     });
-    return Object.keys(best).map(function (k) { return best[k]; }).sort(function (a, b) { return a.d - b.d; }).filter(function (b) { return b.d <= NEAR_MAX; }).slice(0, n);
+    return Object.keys(best).map(function (k) { return best[k]; }).sort(function (a, b) { return a.d - b.d; }).filter(function (b) { return b.d <= NEAR_MAX; }); // 1km 以内の駅をすべて、近い順に
   }
   function renderNear(items, acc) {
     var ul = $("nearmenu"); ul.innerHTML = "";
@@ -581,7 +581,7 @@
       var e = b.e, c = { op: e.op, opName: e.opName, line: e.line, color: e.color, st: e.st, more: Math.max(0, Object.keys(b.lines).length - 1) };
       ul.appendChild(stItem(c, fmtDist(b.d), function () { histPick(e); }));
     });
-    if (!items.length) ul.appendChild(noteLi("1.5km以内に駅がありません"));
+    if (!items.length) ul.appendChild(noteLi("1km以内に駅がありません"));
     ul.appendChild(noteLi("直線距離です（徒歩の道のりとは異なります）。"));
   }
   function openNear() {
@@ -592,7 +592,7 @@
     loadCoords().then(function () {
       navigator.geolocation.getCurrentPosition(function (pos) {
         if (my !== nearSeq) return;
-        renderNear(nearest(pos.coords.latitude, pos.coords.longitude, 2), pos.coords.accuracy);
+        renderNear(nearest(pos.coords.latitude, pos.coords.longitude), pos.coords.accuracy);
       }, function (err) {
         fail(err && err.code === 1 ? "位置情報の利用が許可されていません。ブラウザ／端末の設定で許可してください。" :
           err && err.code === 3 ? "位置情報の取得がタイムアウトしました。もう一度お試しください。" : "現在地を取得できませんでした。電波の良い場所でもう一度お試しください。");
