@@ -610,7 +610,7 @@
       if (e) histAdd(e);
     }, SEL_HIST_WAIT);
   }
-  function histPick(e) { cancelSelHist(); pickStation(e); histAdd(e); closeMenus(); $("q").value = e.st; }
+  function histPick(e) { cancelSelHist(); pickStation(e); histAdd(e); closeMenus(); $("q").value = ""; }
   // 履歴バー（常時表示）。ドロップダウンと同じ localStorage データを使う
   function histBarRender() {
     var ul = $("histchips"); ul.innerHTML = "";
@@ -779,7 +779,7 @@
     }
     function choose(i) {
       var e = cands[i]; if (!e) return;
-      cancelSelHist(); pickStation(e); histAdd(e); q.value = e.st; close(); q.blur();
+      cancelSelHist(); pickStation(e); histAdd(e); q.value = ""; close(); q.blur();
     }
     function show() {
       closeMenus();
