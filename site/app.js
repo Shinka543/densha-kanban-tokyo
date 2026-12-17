@@ -181,7 +181,10 @@
   }
   // Mini Tokyo 3D はときどき 503 を返す（CORS ヘッダなし）ので、1回リトライしてから GitHub Actions 版に切り替える。
   // status.json（Mini Tokyo 3D の控え＋Yahoo!路線情報）は毎回読み、運行情報をあわせる。
+  var liveFetching = false;
   function fetchLive() {
+    if (liveFetching) return; // 前回の取得が終わるまでは重ねて取りに行かない（古い応答が新しい表示を上書きしないため）
+    liveFetching = true;
     $("refresh").disabled = true;
     var infoP = retry(INFO_URL, 1).catch(function () { return null; });
     var fbP = fetchFallback().catch(function () { return null; });
@@ -201,7 +204,7 @@
         });
       })
       .then(function (v) { live = v; }, function () { live.err = "リアルタイムデータを一時的に取得できません"; })
-      .then(function () { $("refresh").disabled = false; render(true); });
+      .then(function () { liveFetching = false; $("refresh").disabled = false; render(true); });
   }
 
   // ---------- board ----------
@@ -852,7 +855,11 @@
     render(true);
     fetchLive();
     setInterval(function () { render(false); }, 1000);
-    setInterval(fetchLive, LIVE_EVERY);
+    setInterval(function () { if (!document.hidden) fetchLive(); }, LIVE_EVERY); // 背景では取りに行かない
+    // タブを背景に置いた／画面ロックしたあと戻ってきたら、60秒周期を待たずにすぐ取り直す
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) { render(true); fetchLive(); }
+    });
   }).catch(function () {
     $("boards").textContent = "データを読み込めませんでした。ページを再読み込みしてください。";
   });
