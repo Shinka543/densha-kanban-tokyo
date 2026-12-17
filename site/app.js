@@ -568,6 +568,7 @@
       if (k === except) return;
       MENUS[k].menu.hidden = true; MENUS[k].btn.setAttribute("aria-expanded", "false");
     });
+    if (except !== "near") stopNearWatch();
   }
   function regMenu(key, btn, menu, onOpen) {
     MENUS[key] = { btn: btn, menu: menu };
@@ -700,6 +701,11 @@
 
   // ---------- 附近の駅 ----------
   var COORDS = null, nearSeq = 0, NEAR_MAX = 1000; // 直線距離 1km 以内のみ
+  var nearWatch = null, nearLast = null;
+  function stopNearWatch() {
+    if (nearWatch != null && navigator.geolocation) navigator.geolocation.clearWatch(nearWatch);
+    nearWatch = null; nearLast = null; nearSeq++;
+  }
   function loadCoords() {
     if (COORDS) return Promise.resolve(COORDS);
     return getJSON("data/coords.json").then(function (c) { COORDS = c; return c; });
@@ -742,13 +748,20 @@
     function fail(msg) { if (my !== nearSeq) return; ul.innerHTML = ""; ul.appendChild(noteLi(msg, "err")); }
     if (!navigator.geolocation) { fail("この端末・ブラウザでは位置情報を利用できません。"); return; }
     loadCoords().then(function () {
-      navigator.geolocation.getCurrentPosition(function (pos) {
+      if (my !== nearSeq) return;
+      // メニューが開いている間は位置を追い続け、移動したら最寄り駅を更新する。
+      // maximumAge: 0 でキャッシュ済みの古い位置は使わない。閉じたら closeMenus が clearWatch する。
+      nearWatch = navigator.geolocation.watchPosition(function (pos) {
         if (my !== nearSeq) return;
-        renderNear(nearest(pos.coords.latitude, pos.coords.longitude), pos.coords.accuracy);
+        var lat = pos.coords.latitude, lng = pos.coords.longitude;
+        if (nearLast && hav(lat, lng, nearLast[0], nearLast[1]) < 10) return; // 10m 未満の揺れでは描き直さない
+        nearLast = [lat, lng];
+        renderNear(nearest(lat, lng), pos.coords.accuracy);
       }, function (err) {
+        if (nearLast) return; // 一度取れていれば、一時的な失敗では表示を消さない
         fail(err && err.code === 1 ? "位置情報の利用が許可されていません。ブラウザ／端末の設定で許可してください。" :
           err && err.code === 3 ? "位置情報の取得がタイムアウトしました。もう一度お試しください。" : "現在地を取得できませんでした。電波の良い場所でもう一度お試しください。");
-      }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+      }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
     }, function () { fail("駅の位置データを読み込めませんでした。"); });
   }
   function setupMenus() {
