@@ -721,12 +721,12 @@
   function fmtDist(m) { return m < 1000 ? "約" + (Math.round(m / 10) * 10 || 10) + "m" : "約" + (m / 1000).toFixed(1) + "km"; }
   function nearest(lat, lng) {
     if (!SIDX) buildSearchIndex();
-    var best = {}; // 駅名ごとにまとめる（同じ駅の複数路線・会社は1件）
+    var best = {}; // 会社と駅名ごとにまとめる（同じ会社・同じ駅の複数路線は1件、同じ駅名でも会社が違えば別々）
     SIDX.forEach(function (e) {
       var d = Infinity;
       (e.ids || []).forEach(function (id) { var c = COORDS[id]; if (c) d = Math.min(d, hav(lat, lng, c[0], c[1])); });
       if (d === Infinity) return;
-      var key = e.st, b = best[key];
+      var key = e.op + "\t" + e.st, b = best[key];
       if (!b) b = best[key] = { e: e, d: d, lines: {} };
       else if (d < b.d - 1) { b.d = d; b.e = e; }
       b.lines[e.op + "/" + e.line] = 1;
